@@ -1024,8 +1024,11 @@
 }
 
 @media (max-width: 960px) {
+  /* Barra do topo com a própria altura e o conteúdo com o resto: sem isso, numa seção curta (Analisar
+     vaga num tablet) a sobra da tela era dividida entre as duas linhas e a barra esticava. */
   .layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .sidebar {
     display: none;
@@ -1257,7 +1260,12 @@
   background: var(--brand-muted);
 }
 
-@media (max-width: 960px) {
+/* Os filtros mudam de colunas pela largura da seção, não da tela: no painel a barra lateral ocupa 260px,
+   e numa tela de 1024px as quatro colunas não cabiam (a página de vagas pública não tem a barra). */
+.jobsSection {
+  container: jobs / inline-size;
+}
+@container jobs (max-width: 760px) {
   .jobFilters {
     grid-template-columns: 1fr 1fr;
   }
@@ -1265,7 +1273,7 @@
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 520px) {
+@container jobs (max-width: 480px) {
   .jobFilters {
     grid-template-columns: 1fr;
     padding: 14px;

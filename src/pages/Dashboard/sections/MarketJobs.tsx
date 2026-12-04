@@ -359,7 +359,7 @@ export function MarketJobs({ recommended, heading = true }: { recommended: AreaI
   return (
     <>
       <section
-        className={s.oppSection}
+        className={cx(s.oppSection, s.jobsSection)}
         aria-labelledby={heading ? "market-jobs-title" : undefined}
         aria-label={heading ? undefined : "Estágios em tecnologia no mercado"}
       >
