@@ -12,6 +12,7 @@ export const ROUTES = {
   areas: "/avaliacao/areas",
   result: "/avaliacao/resultado",
   dashboard: "/painel",
+  settings: "/configuracoes",
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];

@@ -19,6 +19,9 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<string | null>;
   signup: (input: SignupInput) => Promise<string | null>;
   logout: () => void;
+  /** Tela de configurações. Retornam a mensagem de erro, ou null se deu certo. */
+  updateName: (name: string) => Promise<string | null>;
+  changePassword: (current: string, next: string) => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -84,7 +87,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [startSession],
   );
 
-  const value = useMemo(() => ({ user, login, signup, logout }), [user, login, signup, logout]);
+  const updateName = useCallback(async (name: string) => {
+    try {
+      const u = await api<User>("/users/me", { method: "PATCH", auth: true, body: { name } });
+      writeJSON(SESSION_KEY, u);
+      setUser(u);
+      return null;
+    } catch (e) {
+      return messageOf(e);
+    }
+  }, []);
+
+  const changePassword = useCallback(async (current: string, next: string) => {
+    try {
+      await api<null>("/users/me/password", {
+        method: "POST",
+        auth: true,
+        body: { current_password: current, new_password: next },
+      });
+      return null;
+    } catch (e) {
+      return messageOf(e);
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, login, signup, logout, updateName, changePassword }),
+    [user, login, signup, logout, updateName, changePassword],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
