@@ -46,6 +46,9 @@ src/
   O token fica no `localStorage`; se a API responder 401, a sessão é encerrada.
 - **Estágios do mercado**: a aba Vagas do painel lista estágios em tecnologia de outros sites,
   que o backend busca na API da Adzuna (`GET /jobs/internships`, veja o README do backend).
+  Dá para filtrar por texto, área, local (Petrolina e Juazeiro, remotas ou estado), data de publicação
+  e só as que combinam com o perfil. Cada vaga mostra o começo da descrição; "Ver detalhes" abre o
+  resumo que a Adzuna envia, as habilidades que a vaga pede e o link para se candidatar.
   Sem a chave da Adzuna no backend, o painel mostra só as oportunidades da FACAPE e um aviso.
 - **Resultado da avaliação**: calculado pelo backend a partir de `app/data/assessment.json`
   (afinidades, "por que", disciplina e prévia do PDI).
