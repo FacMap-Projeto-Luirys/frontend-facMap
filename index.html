@@ -239,6 +239,18 @@
     .nav.is-open .nav__account-item { padding: 12px 4px; }
   }
   .close--word .close__word { line-height: 1.12; }
+  /* Numa tela larga e baixa (notebook, janela com barras), o conteúdo de uma seção pode não caber em uma tela:
+     as Dúvidas invadiam o rodapé e o "FacMap" grande ficava por cima dos links. Como o system.css já faz de
+     640 a 1279px, a seção passa a ter no mínimo a sua tela e cresce em vez de se sobrepor à seguinte. As seções
+     de duas telas (.g2) ficam de fora: o conteúdo delas cabe e, com altura livre, elas cresceriam sem precisar.
+     Em telas altas o conteúdo cabe e cada seção continua com uma tela. */
+  @media (min-width: 1280px) {
+    main > :is(section, .section):not(.hero, .section--hero, .g2), footer.closing {
+      height: auto; min-height: calc(var(--h, 1) * 100vh); min-height: calc(var(--h, 1) * 100svh);
+    }
+    :where(main > :is(section, .section):not(.hero, .section--hero, .g2), footer.closing) { display: flex; flex-direction: column; }
+    main > :is(section, .section):not(.hero, .section--hero, .g2) > :is(.wrap, .container), footer.closing > .wrap { flex: 1 0 auto; height: auto; min-height: 0; }
+  }
   @media (max-width: 639px) {
     #duvidas .stack-4 > p, #duvidas .faq__item:nth-child(n+5) { display: none; }
     #avaliacao:not(.is-live) { min-height: calc(2 * 100lvh); }
