@@ -44,8 +44,10 @@ src/
 - **Backend**: login, cadastro e avaliação usam a API do `backend-facMap` (JWT).
   Configure a URL em `.env` (`VITE_API_URL`, veja `.env.example`). O padrão é `http://localhost:8000`.
   O token fica no `localStorage`; se a API responder 401, a sessão é encerrada.
-- **Estágios do mercado**: a aba Vagas do painel lista estágios em tecnologia de outros sites,
-  que o backend busca na API da Adzuna (`GET /jobs/internships`, veja o README do backend).
+- **Estágios do mercado**: a página pública **Vagas** (`app.html#/vagas`, no menu da landing) e a aba
+  Vagas do painel listam estágios em tecnologia de outros sites, que o backend busca na API da Adzuna
+  (`GET /jobs/internships`, rota pública, veja o README do backend). Visitantes veem as vagas e um
+  convite para a avaliação; com a avaliação feita, aparece o filtro "Só as que combinam com meu perfil".
   Dá para filtrar por texto, área, local (Petrolina e Juazeiro, remotas ou estado), data de publicação
   e só as que combinam com o perfil. Cada vaga mostra o começo da descrição; "Ver detalhes" abre o
   resumo que a Adzuna envia, as habilidades que a vaga pede e o link para se candidatar.

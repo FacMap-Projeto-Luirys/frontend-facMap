@@ -8,6 +8,7 @@ import { AreasStep } from "./pages/Assessment/AreasStep";
 import { ResultStep } from "./pages/Assessment/ResultStep";
 import { Dashboard } from "./pages/Dashboard/Dashboard";
 import { Settings } from "./pages/Settings/Settings";
+import { Jobs } from "./pages/Jobs/Jobs";
 import { navigate, ROUTES, usePath } from "./router";
 
 /** A landing é uma página estática (index.html); o app vive em app.html. */
@@ -54,6 +55,8 @@ function Routes() {
       return requireAuth(area ? <ResultStep /> : <Redirect to={ROUTES.areas} />);
     case ROUTES.settings:
       return requireAuth(<Settings />);
+    case ROUTES.jobs:
+      return <Jobs />;
     default:
       return <Redirect to={ROUTES.home} />;
   }

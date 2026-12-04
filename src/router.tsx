@@ -13,6 +13,8 @@ export const ROUTES = {
   result: "/avaliacao/resultado",
   dashboard: "/painel",
   settings: "/configuracoes",
+  /** Estágios do mercado, abertos a visitantes (link no menu da landing). */
+  jobs: "/vagas",
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];

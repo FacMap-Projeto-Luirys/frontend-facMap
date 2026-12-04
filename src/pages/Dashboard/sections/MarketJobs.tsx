@@ -302,7 +302,11 @@ function JobDetails({ job, recommended, onClose }: { job: Job | null; recommende
   );
 }
 
-export function MarketJobs({ recommended }: { recommended: AreaId[] }) {
+/**
+ * Estágios do mercado com filtros. Aparece na aba Vagas do painel e na página pública /vagas, que tem o
+ * próprio título (heading=false). Para visitantes, `recommended` vem vazio e o filtro de perfil some.
+ */
+export function MarketJobs({ recommended, heading = true }: { recommended: AreaId[]; heading?: boolean }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [filters, setFiltersState] = useState<Filters>(NO_FILTERS);
@@ -312,7 +316,8 @@ export function MarketJobs({ recommended }: { recommended: AreaId[] }) {
   useEffect(() => {
     let active = true;
     setState({ status: "loading" });
-    api<JobsResponse>("/jobs/internships", { auth: true })
+    // Rota pública e sem token, para a CDN da Vercel poder guardar a resposta.
+    api<JobsResponse>("/jobs/internships")
       .then((data) => active && setState({ status: "ready", data }))
       .catch((e) => active && setState({ status: "error", message: e instanceof ApiError ? e.message : "Não foi possível buscar as vagas." }));
     return () => {
@@ -353,13 +358,19 @@ export function MarketJobs({ recommended }: { recommended: AreaId[] }) {
 
   return (
     <>
-      <section className={s.oppSection} aria-labelledby="market-jobs-title">
-        <div className={s.oppHead}>
-          <div>
-            <h2 id="market-jobs-title">Estágios em tecnologia no mercado</h2>
-            <p className={s.oppSub}>Vagas recentes de outros sites, as de Petrolina e Juazeiro primeiro.</p>
+      <section
+        className={s.oppSection}
+        aria-labelledby={heading ? "market-jobs-title" : undefined}
+        aria-label={heading ? undefined : "Estágios em tecnologia no mercado"}
+      >
+        {heading && (
+          <div className={s.oppHead}>
+            <div>
+              <h2 id="market-jobs-title">Estágios em tecnologia no mercado</h2>
+              <p className={s.oppSub}>Vagas recentes de outros sites, as de Petrolina e Juazeiro primeiro.</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {ready && jobs.length > 0 && (
           <>
