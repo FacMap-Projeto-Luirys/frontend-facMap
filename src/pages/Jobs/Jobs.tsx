@@ -63,7 +63,7 @@ export function Jobs() {
         </Link>
         <div className={s.titleBlock}>
           <h1>Vagas</h1>
-          <p>Estágios em tecnologia abertos em todo o Brasil, os de Petrolina e Juazeiro primeiro. Filtre por área, local e data, e abra cada vaga para ler a descrição.</p>
+          <p>Estágios em tecnologia em Petrolina e remotos. Filtre por área, local e data, e abra cada vaga para ver bolsa, atividades e requisitos. As vagas são fictícias, criadas para demonstrar o FacMap.</p>
         </div>
         {!done && <ProfileInvite loggedIn={!!user} />}
         <MarketJobs recommended={done ? recommended : []} heading={false} />

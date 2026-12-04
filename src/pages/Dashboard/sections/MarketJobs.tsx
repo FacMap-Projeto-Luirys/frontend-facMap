@@ -1,122 +1,85 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Badge } from "../../../components/Badge/Badge";
 import { Button } from "../../../components/Button/Button";
 import { Icon } from "../../../components/Icon/Icon";
 import { Modal } from "../../../components/Modal/Modal";
 import { useSavedJobs, type SavedJobData } from "../../../context/SavedJobsContext";
 import { AREAS, COLORS, JOB_SKILLS, type AreaId } from "../../../data/content";
+import { formatStipend, JOB_MODES, jobPlace, jobText, MARKET_JOBS, type MarketJob } from "../../../data/jobs";
 import { accent, cx } from "../../../utils/accent";
-import { api, ApiError } from "../../../utils/api";
 import { hasKeyword, normalize } from "../../../utils/text";
-import { analyzeJob } from "./analyzeHandoff";
+import { analyzeText } from "./analyzeHandoff";
 import { Disclaimer, SaveJobButton } from "./shared";
 import s from "../Dashboard.module.css";
 
-/** Estágio em tecnologia de outro site, como o backend devolve (GET /jobs/internships, dados da Adzuna). */
-type ExternalJob = {
-  id: string;
-  title: string;
-  company: string | null;
-  location: string | null;
-  /** Nome do estado ("Pernambuco"); null quando a vaga não diz. */
-  state: string | null;
-  description: string;
-  url: string;
-  created: string | null;
-  remote: boolean;
-  regional: boolean;
-};
-type JobsResponse = { configured: boolean; fetched_at: string | null; jobs: ExternalJob[] };
-type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: JobsResponse };
-
-type Job = ExternalJob & {
+type Job = MarketJob & {
   skills: (typeof JOB_SKILLS)[number][];
-  areas: AreaId[];
   match: boolean;
-  days: number | null;
+  /** Texto normalizado para a busca. */
+  search: string;
 };
 
 type Filters = {
   q: string;
   area: AreaId | "";
-  /** "" (todos), "regiao", "remoto" ou o nome de um estado. */
-  place: string;
+  place: "" | "petrolina" | "remoto";
   days: number;
   mine: boolean;
 };
 const NO_FILTERS: Filters = { q: "", area: "", place: "", days: 0, mine: false };
 
 const PAGE = 9;
-/** Os termos de uso da Adzuna pedem a palavra "Adzuna" em cada vaga, com link para o site local. */
-const ADZUNA_URL = "https://www.adzuna.com.br";
 
-/** Habilidades do "Analisar vaga" encontradas no título e na descrição: dão as áreas da vaga. */
-function skillsOf(job: ExternalJob) {
-  const text = normalize(`${job.title} ${job.description}`);
-  return JOB_SKILLS.filter((sk) => sk.keywords.some((kw) => hasKeyword(text, normalize(kw))));
+function enrich(job: MarketJob, recommended: AreaId[]): Job {
+  const text = jobText(job);
+  const norm = normalize(text);
+  // Mesmas palavras-chave do "Analisar vaga": as tags do card batem com o que a análise mostra.
+  // As das áreas da vaga primeiro, porque o card só mostra quatro ("Conhecer Git" numa vaga de cloud fica no fim).
+  const inJob = (sk: (typeof JOB_SKILLS)[number]) => Number(job.areas.includes(sk.area));
+  const skills = JOB_SKILLS.filter((sk) => sk.keywords.some((kw) => hasKeyword(norm, normalize(kw)))).sort((a, b) => inJob(b) - inJob(a));
+  return {
+    ...job,
+    skills,
+    match: job.areas.some((a) => recommended.includes(a)),
+    search: normalize(`${job.company} ${jobPlace(job)} ${JOB_MODES[job.mode].label} ${text}`),
+  };
 }
 
-/** O que guardar da vaga nas salvas: o suficiente para mostrar e abrir, mesmo depois que ela sair da Adzuna. */
-const savedData = (job: ExternalJob): SavedJobData => ({
+/** O que guardar nas vagas salvas da conta. */
+const savedData = (job: MarketJob): SavedJobData => ({
   title: job.title,
   company: job.company,
-  location: job.location,
-  url: job.url,
-  description: job.description,
+  location: jobPlace(job),
+  url: null,
+  description: job.summary,
 });
 
-function daysSince(iso: string | null) {
-  if (!iso) return null;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  return Number.isNaN(days) ? null : Math.max(days, 0);
-}
+/** "Analisar com meu perfil": leva o texto inteiro da vaga (atividades e requisitos) para a aba Analisar. */
+export const analyzeMarketJob = (job: MarketJob) => analyzeText(jobText(job));
 
 /** "Publicada hoje", "Publicada há 5 dias" ou a data, para vagas com mais de um mês. */
-function published(job: Job) {
-  if (job.days === null || !job.created) return null;
-  if (job.days === 0) return "Publicada hoje";
-  if (job.days === 1) return "Publicada ontem";
-  if (job.days <= 30) return `Publicada há ${job.days} dias`;
-  return `Publicada em ${new Date(job.created).toLocaleDateString("pt-BR")}`;
-}
-
-function enrich(job: ExternalJob, recommended: AreaId[]): Job {
-  const skills = skillsOf(job);
-  const areas = [...new Set(skills.map((sk) => sk.area))];
-  return { ...job, skills, areas, match: areas.some((a) => recommended.includes(a)), days: daysSince(job.created) };
+function published(job: MarketJob) {
+  if (job.daysAgo === 0) return "Publicada hoje";
+  if (job.daysAgo === 1) return "Publicada ontem";
+  if (job.daysAgo <= 30) return `Publicada há ${job.daysAgo} dias`;
+  return `Publicada em ${new Date(Date.now() - job.daysAgo * 86_400_000).toLocaleDateString("pt-BR")}`;
 }
 
 function matches(job: Job, f: Filters) {
   if (f.mine && !job.match) return false;
   if (f.area && !job.areas.includes(f.area)) return false;
-  if (f.place === "regiao" && !job.regional) return false;
-  if (f.place === "remoto" && !job.remote) return false;
-  if (f.place && f.place !== "regiao" && f.place !== "remoto" && job.state !== f.place) return false;
-  if (f.days && (job.days === null || job.days > f.days)) return false;
-  if (f.q.trim()) {
-    const text = normalize(`${job.title} ${job.company ?? ""} ${job.location ?? ""} ${job.description}`);
-    if (!normalize(f.q).trim().split(/\s+/).every((word) => text.includes(word))) return false;
-  }
+  if (f.place === "remoto" && job.mode !== "remoto") return false;
+  if (f.place === "petrolina" && job.mode === "remoto") return false;
+  if (f.days && job.daysAgo > f.days) return false;
+  if (f.q.trim()) return normalize(f.q).trim().split(/\s+/).every((word) => job.search.includes(word));
   return true;
 }
 
-export function AdzunaMark() {
-  return (
-    <span className={s.jobSource}>
-      via
-      <a className={s.adzuna} href={ADZUNA_URL} target="_blank" rel="noopener noreferrer">
-        Adzuna
-      </a>
-    </span>
-  );
-}
-
 function JobBadges({ job }: { job: Job }) {
-  if (!job.regional && !job.remote && !job.match) return null;
+  const mode = JOB_MODES[job.mode];
   return (
     <div className={s.jobBadges}>
-      {job.regional && <Badge color="green">Na região</Badge>}
-      {job.remote && <Badge color="cyan">Remoto</Badge>}
+      <Badge color={mode.badge}>{mode.label}</Badge>
       {job.match && (
         <span className={s.matchTag}>
           <Icon name="star" size={12} />
@@ -127,19 +90,16 @@ function JobBadges({ job }: { job: Job }) {
   );
 }
 
-/** Quantas vagas há em cada opção de "Local": a região e as remotas podem estar zeradas. */
-type Places = { regiao: number; remoto: number; states: [string, number][] };
-
 function FilterBar({ filters, setFilters, places, recommendedTitles }: {
   filters: Filters;
   setFilters: (f: Filters) => void;
-  places: Places;
+  places: { petrolina: number; remoto: number };
   recommendedTitles: string;
 }) {
   const id = useId();
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters({ ...filters, [key]: value });
   return (
-    <div className={s.jobFilters} role="search" aria-label="Filtrar estágios do mercado">
+    <div className={s.jobFilters} role="search" aria-label="Filtrar estágios">
       <div className={cx(s.jobField, s.jobSearch)}>
         <label htmlFor={`${id}-q`} className={s.jobFieldLabel}>
           Buscar
@@ -149,7 +109,7 @@ function FilterBar({ filters, setFilters, places, recommendedTitles }: {
           <input
             id={`${id}-q`}
             type="search"
-            placeholder="Cargo, empresa, cidade ou tecnologia"
+            placeholder="Cargo, empresa ou tecnologia"
             value={filters.q}
             onChange={(e) => set("q", e.target.value)}
           />
@@ -172,23 +132,10 @@ function FilterBar({ filters, setFilters, places, recommendedTitles }: {
         <label htmlFor={`${id}-place`} className={s.jobFieldLabel}>
           Local
         </label>
-        <select id={`${id}-place`} className={s.jobSelect} value={filters.place} onChange={(e) => set("place", e.target.value)}>
+        <select id={`${id}-place`} className={s.jobSelect} value={filters.place} onChange={(e) => set("place", e.target.value as Filters["place"])}>
           <option value="">Todos os locais</option>
-          <option value="regiao" disabled={!places.regiao}>
-            Petrolina e Juazeiro ({places.regiao})
-          </option>
-          <option value="remoto" disabled={!places.remoto}>
-            Remotas ({places.remoto})
-          </option>
-          {places.states.length > 0 && (
-            <optgroup label="Estado">
-              {places.states.map(([st, n]) => (
-                <option key={st} value={st}>
-                  {st} ({n})
-                </option>
-              ))}
-            </optgroup>
-          )}
+          <option value="petrolina">Petrolina ({places.petrolina})</option>
+          <option value="remoto">Remotas ({places.remoto})</option>
         </select>
       </div>
       <div className={s.jobField}>
@@ -212,23 +159,23 @@ function FilterBar({ filters, setFilters, places, recommendedTitles }: {
   );
 }
 
-function JobCard({ job, onDetails }: { job: Job; onDetails: () => void }) {
+function JobCard({ job, canAnalyze, onDetails }: { job: Job; canAnalyze: boolean; onDetails: () => void }) {
   const mainArea = AREAS.find((a) => a.id === job.areas[0]);
   return (
     <article className={cx(s.oppCard, s.jobCard)} style={accent(mainArea?.color ?? COLORS.brand)}>
       <div className={s.jobHead}>
         <div className={s.jobHeadText}>
-          {job.company && <p className={s.jobCompany}>{job.company}</p>}
+          <p className={s.jobCompany}>{job.company}</p>
           <h3 className={s.jobTitle}>{job.title}</h3>
         </div>
-        <SaveJobButton source="adzuna" id={job.id} data={savedData(job)} />
+        <SaveJobButton source="mercado" id={job.id} data={savedData(job)} />
       </div>
       <p className={s.jobPlace}>
         <Icon name="map" size={13} />
-        {job.location ?? "Local não informado"}
+        {jobPlace(job)}
       </p>
       <JobBadges job={job} />
-      <p className={s.jobDesc}>{job.description || "A empresa não enviou descrição. Veja os detalhes no site da vaga."}</p>
+      <p className={s.jobDesc}>{job.summary}</p>
       {job.skills.length > 0 && (
         <div className={s.tags}>
           {job.skills.slice(0, 4).map((sk) => (
@@ -240,54 +187,90 @@ function JobCard({ job, onDetails }: { job: Job; onDetails: () => void }) {
       )}
       <div className={s.jobFoot}>
         <span>{published(job)}</span>
-        <AdzunaMark />
+        <span className={s.jobPay}>
+          {formatStipend(job.stipend)} · {job.hours}h/semana
+        </span>
       </div>
       <div className={s.jobActions}>
-        <Button variant="outline" size="sm" onClick={onDetails}>
+        {canAnalyze && (
+          <Button variant="outline" size="sm" onClick={() => analyzeMarketJob(job)}>
+            Analisar
+          </Button>
+        )}
+        <Button size="sm" onClick={onDetails}>
           Ver detalhes
-        </Button>
-        <Button href={job.url} size="sm">
-          Candidatar-se
-          <Icon name="external" size={14} />
         </Button>
       </div>
     </article>
   );
 }
 
-function JobDetails({ job, recommended, onClose }: { job: Job | null; recommended: AreaId[]; onClose: () => void }) {
-  const areas = job ? AREAS.filter((a) => job.areas.includes(a.id)) : [];
+function ListBlock({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className={s.jobModalBlock}>
+      <span className={s.modalLabel}>{title}</span>
+      <ul className={s.jobList}>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Detalhes de uma vaga do mercado. Usado pelos cards e pela lista de vagas salvas.
+ * Para visitantes, `recommended` vem vazio: sem "combina com seu perfil" e sem o botão de analisar.
+ */
+export function JobModal({ id, recommended, onClose }: { id: string | null; recommended: AreaId[]; onClose: () => void }) {
+  const base = MARKET_JOBS.find((j) => j.id === id);
+  const job = base ? enrich(base, recommended) : null;
+  const areas = job ? job.areas.map((id) => AREAS.find((a) => a.id === id)!) : [];
   const matched = areas.filter((a) => recommended.includes(a.id));
-  // Analisar compara com as áreas da avaliação: só para quem já fez (visitantes chegam com `recommended` vazio).
+  // Analisar compara com as áreas da avaliação: só para quem já fez.
   const canAnalyze = recommended.length > 0;
   const canSave = useSavedJobs().status === "ready";
   return (
     <Modal open={!!job} onClose={onClose} labelledBy="job-details-title">
       {job && (
         <div className={cx(s.modal, s.jobModal)} style={accent(areas[0]?.color ?? COLORS.brand)}>
-          {job.company && <p className={s.jobCompany}>{job.company}</p>}
+          <p className={s.jobCompany}>{job.company}</p>
           <h3 id="job-details-title" className={s.jobModalTitle}>
             {job.title}
           </h3>
           <p className={s.jobPlace}>
             <Icon name="map" size={13} />
-            {job.location ?? "Local não informado"}
-            {published(job) && <span className={s.jobDot}>{published(job)}</span>}
+            {jobPlace(job)}
+            <span className={s.jobDot}>{published(job)}</span>
           </p>
           <JobBadges job={job} />
 
+          <dl className={s.jobFacts}>
+            <div>
+              <dt>Bolsa</dt>
+              <dd>{formatStipend(job.stipend)}/mês</dd>
+            </div>
+            <div>
+              <dt>Carga horária</dt>
+              <dd>{job.hours}h/semana</dd>
+            </div>
+            <div>
+              <dt>Modalidade</dt>
+              <dd>{JOB_MODES[job.mode].label}</dd>
+            </div>
+          </dl>
+
           <div className={s.jobModalBlock}>
-            <span className={s.modalLabel}>Descrição</span>
-            <p className={s.jobModalText}>{job.description || "A empresa não enviou descrição."}</p>
-            <p className={s.jobModalNote}>
-              <Icon name="info" size={14} />
-              Este é o resumo que a Adzuna envia. A descrição completa, os requisitos e a bolsa estão no site da vaga.
-            </p>
+            <span className={s.modalLabel}>Sobre a vaga</span>
+            <p className={s.jobModalText}>{job.summary}</p>
           </div>
+          <ListBlock title="O que você vai fazer" items={job.activities} />
+          <ListBlock title="Requisitos" items={job.requirements} />
+          <ListBlock title="Diferenciais" items={job.extras} />
 
           {job.skills.length > 0 && (
             <div className={s.jobModalBlock}>
-              <span className={s.modalLabel}>O que a vaga pede</span>
+              <span className={s.modalLabel}>Habilidades que a vaga pede</span>
               <div className={s.tags}>
                 {job.skills.map((sk) => (
                   <span key={sk.label} className={cx(s.tag, s.tagLg)}>
@@ -295,36 +278,37 @@ function JobDetails({ job, recommended, onClose }: { job: Job | null; recommende
                   </span>
                 ))}
               </div>
-            </div>
-          )}
-
-          {areas.length > 0 && (
-            <div className={s.jobModalBlock}>
-              <span className={s.modalLabel}>Áreas</span>
-              <p className={s.jobModalText}>
+              <p className={s.jobModalAreas}>
                 {areas.map((a) => a.title).join(" · ")}
                 {matched.length > 0 && <> — {matched.length === 1 ? "recomendada" : "recomendadas"} na sua avaliação.</>}
               </p>
             </div>
           )}
 
+          <div className={s.jobModalBlock}>
+            <span className={s.modalLabel}>Sobre a empresa</span>
+            <p className={s.jobModalText}>{job.about}</p>
+          </div>
+
+          <div className={s.modalWarn}>
+            Vaga fictícia, criada para demonstrar o FacMap: a empresa não existe e não há processo seletivo.
+          </div>
+
           <div className={s.jobModalActions}>
             {(canSave || canAnalyze) && (
               <div className={s.modalActions}>
-                <SaveJobButton source="adzuna" id={job.id} data={savedData(job)} full />
+                <SaveJobButton source="mercado" id={job.id} data={savedData(job)} full />
                 {canAnalyze && (
-                  <Button variant="outline" full onClick={() => analyzeJob(job)}>
+                  <Button variant="outline" full onClick={() => analyzeMarketJob(job)}>
                     <Icon name="chart" size={16} />
                     Analisar com meu perfil
                   </Button>
                 )}
               </div>
             )}
-            <Button href={job.url} full>
-              Candidatar-se no site da vaga
-              <Icon name="external" size={15} />
+            <Button full onClick={onClose}>
+              Entendido
             </Button>
-            <AdzunaMark />
           </div>
         </div>
       )}
@@ -333,46 +317,24 @@ function JobDetails({ job, recommended, onClose }: { job: Job | null; recommende
 }
 
 /**
- * Estágios do mercado com filtros. Aparece na aba Vagas do painel e na página pública /vagas, que tem o
- * próprio título (heading=false). Para visitantes, `recommended` vem vazio e o filtro de perfil some.
+ * Estágios em tecnologia (fictícios) em Petrolina e remotos, com filtros. Aparece na aba Vagas do painel e na
+ * página pública /vagas, que tem o próprio título (heading=false). Para visitantes, `recommended` vem vazio
+ * e o filtro de perfil some.
  */
 export function MarketJobs({ recommended, heading = true }: { recommended: AreaId[]; heading?: boolean }) {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
   const [filters, setFiltersState] = useState<Filters>(NO_FILTERS);
   const [shown, setShown] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setState({ status: "loading" });
-    // Rota pública e sem token, para a CDN da Vercel poder guardar a resposta.
-    api<JobsResponse>("/jobs/internships")
-      .then((data) => active && setState({ status: "ready", data }))
-      .catch((e) => active && setState({ status: "error", message: e instanceof ApiError ? e.message : "Não foi possível buscar as vagas." }));
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
-  const jobs = useMemo(() => {
-    if (state.status !== "ready") return [];
-    // O backend já manda as da região primeiro e as mais novas antes; dentro disso, as que combinam com o perfil sobem.
-    return state.data.jobs
-      .map((job) => enrich(job, recommended))
-      .sort((a, b) => Number(b.regional) - Number(a.regional) || Number(b.match) - Number(a.match));
-  }, [state, recommended]);
-
-  // Vagas por local; os estados, do que tem mais vagas para o que tem menos.
-  const places = useMemo<Places>(() => {
-    const count = new Map<string, number>();
-    for (const job of jobs) if (job.state) count.set(job.state, (count.get(job.state) ?? 0) + 1);
-    return {
-      regiao: jobs.filter((j) => j.regional).length,
-      remoto: jobs.filter((j) => j.remote).length,
-      states: [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR")),
-    };
-  }, [jobs]);
+  // As que combinam com o perfil primeiro; dentro disso, as mais novas.
+  const jobs = useMemo(
+    () => MARKET_JOBS.map((job) => enrich(job, recommended)).sort((a, b) => Number(b.match) - Number(a.match) || a.daysAgo - b.daysAgo),
+    [recommended],
+  );
+  const places = useMemo(
+    () => ({ petrolina: jobs.filter((j) => j.mode !== "remoto").length, remoto: jobs.filter((j) => j.mode === "remoto").length }),
+    [jobs],
+  );
 
   const filtered = jobs.filter((job) => matches(job, filters));
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
@@ -383,96 +345,58 @@ export function MarketJobs({ recommended, heading = true }: { recommended: AreaI
   const recommendedTitles = AREAS.filter((a) => recommended.includes(a.id))
     .map((a) => a.title)
     .join(" ou ");
-
-  const ready = state.status === "ready" && state.data.configured;
+  const canAnalyze = recommended.length > 0;
 
   return (
     <>
       <section
         className={cx(s.oppSection, s.jobsSection)}
         aria-labelledby={heading ? "market-jobs-title" : undefined}
-        aria-label={heading ? undefined : "Estágios em tecnologia no mercado"}
+        aria-label={heading ? undefined : "Estágios em tecnologia"}
       >
         {heading && (
           <div className={s.oppHead}>
             <div>
-              <h2 id="market-jobs-title">Estágios em tecnologia no mercado</h2>
-              <p className={s.oppSub}>Vagas recentes de outros sites, as de Petrolina e Juazeiro primeiro.</p>
+              <h2 id="market-jobs-title">Estágios em tecnologia</h2>
+              <p className={s.oppSub}>Vagas de exemplo em Petrolina e remotas, as que combinam com o seu perfil primeiro.</p>
             </div>
           </div>
         )}
 
-        {ready && jobs.length > 0 && (
-          <>
-            <FilterBar filters={filters} setFilters={setFilters} places={places} recommendedTitles={recommendedTitles} />
-            <div className={s.jobCount} aria-live="polite">
-              <span>
-                {filtering ? `${filtered.length} de ${jobs.length} vagas` : `${jobs.length} ${jobs.length === 1 ? "vaga" : "vagas"}`}
-              </span>
-              {filtering && (
-                <button type="button" className={s.jobClear} onClick={() => setFilters(NO_FILTERS)}>
-                  <Icon name="x" size={14} />
-                  Limpar filtros
-                </button>
-              )}
-            </div>
-          </>
-        )}
+        <FilterBar filters={filters} setFilters={setFilters} places={places} recommendedTitles={recommendedTitles} />
+        <div className={s.jobCount} aria-live="polite">
+          <span>{filtering ? `${filtered.length} de ${jobs.length} vagas` : `${jobs.length} vagas`}</span>
+          {filtering && (
+            <button type="button" className={s.jobClear} onClick={() => setFilters(NO_FILTERS)}>
+              <Icon name="x" size={14} />
+              Limpar filtros
+            </button>
+          )}
+        </div>
 
-        {state.status === "loading" && (
-          <div className={s.oppGrid} aria-busy="true" aria-label="Buscando vagas">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className={s.jobSkeleton} />
-            ))}
-          </div>
-        )}
-
-        {state.status === "error" && (
-          <div className={s.empty} role="alert">
-            <Icon name="info" size={18} />
-            <span className={s.emptyText}>{state.message}</span>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-              Tentar de novo
-            </Button>
-          </div>
-        )}
-
-        {state.status === "ready" && !state.data.configured && (
-          <p className={s.empty}>
-            <Icon name="briefcase" size={18} />
-            As vagas de outros sites ainda não estão disponíveis.
-          </p>
-        )}
-
-        {ready && filtered.length === 0 && (
-          <p className={s.empty}>
-            {jobs.length ? "Nenhuma vaga com esses filtros." : "Nenhum estágio em tecnologia encontrado agora. Volte em algumas horas."}
-          </p>
-        )}
-
-        {ready && filtered.length > 0 && (
+        {filtered.length === 0 ? (
+          <p className={s.empty}>Nenhuma vaga com esses filtros.</p>
+        ) : (
           <div className={s.oppGrid}>
             {filtered.slice(0, shown).map((job) => (
-              <JobCard key={job.id} job={job} onDetails={() => setOpenId(job.id)} />
+              <JobCard key={job.id} job={job} canAnalyze={canAnalyze} onDetails={() => setOpenId(job.id)} />
             ))}
           </div>
         )}
 
-        {ready && filtered.length > shown && (
+        {filtered.length > shown && (
           <Button variant="ghost" onClick={() => setShown((n) => n + PAGE)} className={s.jobMore}>
             Mostrar mais vagas ({filtered.length - shown})
           </Button>
         )}
       </section>
 
-      <JobDetails job={jobs.find((j) => j.id === openId) ?? null} recommended={recommended} onClose={() => setOpenId(null)} />
+      <JobModal id={openId} recommended={recommended} onClose={() => setOpenId(null)} />
 
-      {ready && jobs.length > 0 && (
-        <Disclaimer>
-          Vagas de outros sites, reunidas pela Adzuna. A candidatura é feita no site da vaga: confira requisitos, bolsa e prazos com a
-          empresa.
-        </Disclaimer>
-      )}
+      <Disclaimer>
+        As vagas e as empresas desta lista são fictícias, criadas para demonstrar o FacMap. Para estágios de verdade, acompanhe os canais
+        da FACAPE e os sites das empresas.
+      </Disclaimer>
     </>
   );
 }

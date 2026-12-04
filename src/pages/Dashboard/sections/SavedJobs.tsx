@@ -3,63 +3,70 @@ import { Badge } from "../../../components/Badge/Badge";
 import { Button } from "../../../components/Button/Button";
 import { Icon } from "../../../components/Icon/Icon";
 import { useSavedJobs, type SavedJob } from "../../../context/SavedJobsContext";
-import { COLORS, OPPORTUNITIES } from "../../../data/content";
+import { AREAS, COLORS, OPPORTUNITIES } from "../../../data/content";
+import { JOB_MODES, MARKET_JOBS } from "../../../data/jobs";
 import { accent } from "../../../utils/accent";
-import { analyzeJob } from "./analyzeHandoff";
-import { AdzunaMark } from "./MarketJobs";
-import { OpportunityModal, SaveJobButton } from "./shared";
+import { analyzeText } from "./analyzeHandoff";
+import { analyzeMarketJob, JobModal } from "./MarketJobs";
+import { OpportunityModal, SaveJobButton, useRecommendedAreas } from "./shared";
 import s from "../Dashboard.module.css";
 
 const savedOn = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
+type Open = { source: SavedJob["source"]; id: string } | null;
+
 function SavedRow({ job, onDetails }: { job: SavedJob; onDetails: () => void }) {
-  // Da FACAPE: mostra os dados atuais do catálogo; o que foi salvo só vale se a oportunidade sair dele.
+  // Mostra os dados atuais do catálogo; o que foi salvo só vale se a vaga sair dele.
   const opp = job.source === "facape" ? OPPORTUNITIES.find((o) => o.id === job.job_id) : undefined;
-  const title = opp?.name ?? job.title;
-  const meta = [opp?.fullName ?? job.company, job.source === "adzuna" ? job.location : null].filter(Boolean).join(" · ");
+  const market = job.source === "mercado" ? MARKET_JOBS.find((j) => j.id === job.job_id) : undefined;
+  const title = opp?.name ?? market?.title ?? job.title;
+  const meta = [opp?.fullName ?? market?.company ?? job.company, job.source === "mercado" ? job.location : null].filter(Boolean).join(" · ");
+  const color = opp?.color ?? AREAS.find((a) => a.id === market?.areas[0])?.color ?? COLORS.brand;
+  const badge = opp
+    ? { color: opp.badge, label: opp.category }
+    : market
+      ? { color: JOB_MODES[market.mode].badge, label: JOB_MODES[market.mode].label }
+      : { color: "navy" as const, label: job.source === "facape" ? "FACAPE" : "Estágio" };
 
   return (
-    <li className={s.savedItem} style={accent(opp?.color ?? COLORS.brand)}>
+    <li className={s.savedItem} style={accent(color)}>
       <div className={s.savedBody}>
         <div className={s.savedTop}>
-          <Badge color={opp ? opp.badge : "navy"}>{opp ? opp.category : job.source === "facape" ? "FACAPE" : "Mercado"}</Badge>
+          <Badge color={badge.color}>{badge.label}</Badge>
           <span>Salva em {savedOn(job.saved_at)}</span>
-          {job.source === "adzuna" && <AdzunaMark />}
         </div>
         <h3 className={s.savedTitle}>{title}</h3>
         {meta && <p className={s.savedMeta}>{meta}</p>}
       </div>
       <div className={s.savedActions}>
-        {job.source === "facape"
-          ? opp && (
-              <Button variant="outline" size="sm" onClick={onDetails}>
-                Ver detalhes
-              </Button>
-            )
-          : (
-              <>
-                <Button variant="outline" size="sm" onClick={() => analyzeJob(job)}>
-                  Analisar
-                </Button>
-                {job.url && (
-                  <Button href={job.url} size="sm">
-                    Abrir vaga
-                    <Icon name="external" size={14} />
-                  </Button>
-                )}
-              </>
-            )}
+        {job.source === "mercado" && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => (market ? analyzeMarketJob(market) : analyzeText([job.title, job.description].filter(Boolean).join("\n\n")))}
+          >
+            Analisar
+          </Button>
+        )}
+        {(opp || market) && (
+          <Button variant="outline" size="sm" onClick={onDetails}>
+            Ver detalhes
+          </Button>
+        )}
         <SaveJobButton source={job.source} id={job.job_id} data={job} />
       </div>
     </li>
   );
 }
 
-/** Vagas que o aluno marcou (FACAPE e mercado), guardadas na conta. Some para quem não está logado. */
+/** Vagas que o aluno marcou (FACAPE e estágios), guardadas na conta. Some para quem não está logado. */
 export function SavedJobs() {
   const { status, items, retry } = useSavedJobs();
-  const [openOpp, setOpenOpp] = useState<string | null>(null);
+  const recommended = useRecommendedAreas();
+  const [open, setOpen] = useState<Open>(null);
   if (status === "off" || status === "loading") return null;
+
+  const close = () => setOpen(null);
 
   return (
     <section className={s.oppSection} aria-labelledby="saved-jobs-title">
@@ -89,12 +96,13 @@ export function SavedJobs() {
       ) : (
         <ul className={s.savedList}>
           {items.map((job) => (
-            <SavedRow key={`${job.source}:${job.job_id}`} job={job} onDetails={() => setOpenOpp(job.job_id)} />
+            <SavedRow key={`${job.source}:${job.job_id}`} job={job} onDetails={() => setOpen({ source: job.source, id: job.job_id })} />
           ))}
         </ul>
       )}
 
-      <OpportunityModal id={openOpp} onClose={() => setOpenOpp(null)} />
+      <OpportunityModal id={open?.source === "facape" ? open.id : null} onClose={close} />
+      <JobModal id={open?.source === "mercado" ? open.id : null} recommended={recommended} onClose={close} />
     </section>
   );
 }

@@ -33,7 +33,7 @@ src/
   components/   Button, Badge, Icon, Logo, Modal, ProgressBar, TextField, Toast, UserChip
   context/      AuthContext (login/cadastro via API), AssessmentContext (respostas, resultado e progresso
                 da trilha), SavedJobsContext (vagas salvas na conta)
-  data/         content.ts — todos os textos, áreas e oportunidades
+  data/         content.ts — todos os textos, áreas e oportunidades; jobs.ts — estágios fictícios
   pages/        Landing, Auth (Login/Signup), Assessment (3 etapas), Dashboard
   utils/        api.ts — cliente HTTP com o token JWT; text.ts — comparação de palavras-chave
   styles/       global.css — tokens de cor, reset e utilitários
@@ -45,23 +45,24 @@ src/
 - **Backend**: login, cadastro e avaliação usam a API do `backend-facMap` (JWT).
   Configure a URL em `.env` (`VITE_API_URL`, veja `.env.example`). O padrão é `http://localhost:8000`.
   O token fica no `localStorage`; se a API responder 401, a sessão é encerrada.
-- **Estágios do mercado**: a página pública **Vagas** (`app.html#/vagas`, no menu da landing) e a aba
-  Vagas do painel listam estágios em tecnologia de outros sites, que o backend busca na API da Adzuna
-  (`GET /jobs/internships`, rota pública, veja o README do backend). Visitantes veem as vagas e um
-  convite para a avaliação; com a avaliação feita, aparece o filtro "Só as que combinam com meu perfil".
-  Dá para filtrar por texto, área, local (Petrolina e Juazeiro, remotas ou estado), data de publicação
-  e só as que combinam com o perfil. Cada vaga mostra o começo da descrição; "Ver detalhes" abre o
-  resumo que a Adzuna envia, as habilidades que a vaga pede e o link para se candidatar.
-  Sem a chave da Adzuna no backend, o painel mostra só as oportunidades da FACAPE e um aviso.
+- **Estágios em tecnologia**: a página pública **Vagas** (`app.html#/vagas`, no menu da landing) e a aba
+  Vagas do painel listam estágios **fictícios** em Petrolina e remotos, de `src/data/jobs.ts` (não há
+  busca em outros sites nem candidatura; a tela avisa que as vagas e as empresas não existem).
+  Visitantes veem as vagas e um convite para a avaliação; com a avaliação feita, aparecem o filtro
+  "Só as que combinam com meu perfil" e o botão "Analisar". Dá para filtrar por texto, área, local
+  (Petrolina ou remotas) e data de publicação. "Ver detalhes" mostra bolsa, carga horária, atividades,
+  requisitos, diferenciais e as habilidades que a vaga pede. A data de cada vaga é contada a partir de
+  hoje (`daysAgo`), para a lista não envelhecer. Para incluir uma vaga, acrescente um item em
+  `MARKET_JOBS` com um `id` novo (o `id` fica guardado nas vagas salvas).
 - **Progresso da trilha**: o que o aluno marca em "Minha semana" e nas etapas do PDI fica na conta
   (`GET`/`PUT /progress`) e aparece igual em qualquer aparelho. O navegador guarda uma cópia: se a API
   não responder, o progresso segue nele e sobe na próxima visita (marcações feitas antes desta versão
   também sobem, na primeira vez que o aluno entra). "Refazer avaliação" apaga o progresso aqui e na conta.
-- **Vagas salvas**: o marcador nos cards e nos detalhes (oportunidades da FACAPE e vagas do mercado)
+- **Vagas salvas**: o marcador nos cards e nos detalhes (oportunidades da FACAPE e estágios)
   guarda a vaga na conta (`/saved-jobs`); a lista fica no topo da aba Vagas do painel, com até 100 vagas.
   Só aparece para quem está logado, também na página pública Vagas.
-- **Analisar com meu perfil**: nos detalhes de uma vaga do mercado (e na lista de salvas), leva o título
-  e a descrição para a aba Analisar, que já mostra o resultado. Aparece para quem concluiu a avaliação.
+- **Analisar com meu perfil**: no card e nos detalhes de um estágio (e na lista de salvas), leva o texto
+  da vaga para a aba Analisar, que já mostra o resultado. Aparece para quem concluiu a avaliação.
 - **Resultado da avaliação**: calculado pelo backend a partir de `app/data/assessment.json`
   (afinidades, "por que", disciplina e prévia do PDI).
 - Cores dinâmicas por área usam a variável CSS `--accent` (definida via `style`)

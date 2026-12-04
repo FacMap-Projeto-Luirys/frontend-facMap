@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Toast } from "../components/Toast/Toast";
 import { api, ApiError } from "../utils/api";
 
-/** De onde vem a vaga: catálogo da FACAPE (id da oportunidade) ou Adzuna (id da vaga lá). */
-export type JobSource = "facape" | "adzuna";
+/** De onde vem a vaga: catálogo da FACAPE (id da oportunidade) ou lista de estágios (id em data/jobs.ts). */
+export type JobSource = "facape" | "mercado";
 
 /** O que fica guardado da vaga, para a lista de salvas funcionar mesmo depois que ela sair do ar. */
 export type SavedJobData = {
