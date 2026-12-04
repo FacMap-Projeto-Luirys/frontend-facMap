@@ -192,19 +192,51 @@
     .nav .brand-tile { width: 32px; height: 32px; border-radius: 9px; }
     .nav .brand-tile .mark { width: 17px; height: 17px; }
   }
-  /* the signed-in student in the bar (set by the script after the header): initials, first name and a
-     "Sair" icon in place of "Entrar", like the app's UserChip */
-  .nav__user { display: inline-flex; align-items: center; gap: 8px; height: var(--btn-h); }
+  /* the signed-in student (set by the script after the header): in place of "Entrar" and the button, a chip
+     with the initials and first name opens the account menu below it (panel, settings, sign out), the same
+     menu as the app's UserChip */
+  .nav__account { position: relative; }
+  .nav__user { display: inline-flex; align-items: center; gap: 8px; height: var(--btn-h); padding: 0 10px 0 5px; border: 0; border-radius: 999px;
+    background: none; color: var(--ink); font: inherit; cursor: pointer; transition: background-color var(--dur) var(--ease); }
+  .nav__user:hover, .nav__user[aria-expanded="true"] { background: color-mix(in oklab, var(--ink) 6%, transparent); }
   .nav__avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
     background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
-  .nav__user-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; color: var(--ink); }
-  .nav__logout { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px;
-    background: none; color: var(--muted); cursor: pointer; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
-  .nav__logout:hover, .nav__logout:focus-visible { background: color-mix(in oklab, #c0462a 10%, transparent); color: #c0462a; }
-  .nav__logout svg { width: 17px; height: 17px; }
+  .nav__user-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; }
+  .nav__chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform var(--dur) var(--ease); }
+  .nav__user[aria-expanded="true"] .nav__chev { transform: rotate(180deg); }
+  .nav__account-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; display: none; gap: 2px;
+    width: max-content; min-width: 248px; max-width: min(320px, calc(100vw - 32px)); padding: 6px;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 2px 6px rgb(0 0 0 / .05), 0 24px 48px -20px rgb(0 0 0 / .28); }
+  .nav__account.is-open .nav__account-menu { display: grid; animation: account-in 140ms var(--ease); }
+  @keyframes account-in { from { opacity: 0; transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { .nav__account.is-open .nav__account-menu { animation: none; } }
+  .nav__account-head { display: grid; gap: 2px; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); line-height: 1.3; }
+  .nav__account-head b, .nav__account-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav__account-head b { font-size: 15px; font-weight: 600; }
+  .nav__account-head span { font-size: 13px; color: var(--muted); }
+  .nav__account-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: 9px;
+    background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer;
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+  .nav__account-item svg { width: 17px; height: 17px; flex: none; color: var(--muted); transition: color var(--dur) var(--ease); }
+  .nav__account-item:hover, .nav__account-item:focus-visible { background: color-mix(in oklab, var(--accent) 10%, transparent); }
+  .nav__account-item:hover svg, .nav__account-item:focus-visible svg { color: var(--accent); }
+  .nav__account-item--danger:hover, .nav__account-item--danger:focus-visible { background: color-mix(in oklab, #c0462a 10%, transparent); color: #c0462a; }
+  .nav__account-item--danger:hover svg, .nav__account-item--danger:focus-visible svg { color: currentColor; }
+  .nav__account-sep { height: 1px; margin: 4px 2px; background: var(--line); }
   @media (max-width: 1023px) {
-    .nav.is-open .nav__actions .nav__user { order: 2; justify-content: center; }
-    .nav.is-open .nav__logout { width: 44px; height: 44px; }
+    /* the closed bar keeps the avatar (its menu opens under it) next to the menu button, on a phone too,
+       where system.css hides the bar's actions for the action bar at the foot */
+    :root .nav.nav--centre:not(.is-open) .nav__actions.nav__actions--account { display: flex; margin-left: auto; }
+    :root .nav.nav--centre:not(.is-open) .nav__actions.nav__actions--account + .nav__toggle { margin-left: 0; }
+    .nav.nav--centre:not(.is-open) .nav__actions > .nav__account { display: block; }
+    .nav__user { padding-right: 8px; }
+    .nav__user-name { display: none; }
+    /* in the open sheet the account menu is laid out flat at the foot, no chip */
+    .nav.is-open .nav__user { display: none; }
+    .nav.is-open .nav__account-menu { display: grid; position: static; width: auto; min-width: 0; max-width: none; padding: 0;
+      background: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+    .nav.is-open .nav__account-item { padding: 12px 4px; }
   }
   .close--word .close__word { line-height: 1.12; }
   @media (max-width: 639px) {
@@ -249,9 +281,9 @@
 </header>
 <script>
 /* Sessão do app: o app.html grava facmap:token e facmap:session no localStorage (AuthContext).
-   Com o aluno logado, a navbar troca "Entrar" pelo nome dele (com o botão "Sair") e o botão principal
-   leva ao painel ou à avaliação em andamento. Roda logo após o <header>, antes do system.js montar o
-   menu do celular e a barra de ações, para a navbar já aparecer certa (sem piscar "Entrar"). */
+   Com o aluno logado, "Entrar" e "Começar avaliação" dão lugar ao chip dele, que abre o menu da conta
+   (painel ou avaliação em andamento, configurações e sair). Roda logo após o <header>, antes do system.js
+   montar o menu do celular e a barra de ações, para a navbar já aparecer certa (sem piscar "Entrar"). */
 (function () {
   var TOKEN = 'facmap:token', SESSION = 'facmap:session';
   function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
@@ -283,24 +315,62 @@
   var label = done ? 'Meu painel' : 'Continuar avaliação';
 
   var actions = document.querySelector('.nav .nav__actions');
-  var login = actions && actions.querySelector('a[href="app.html#/login"]');
-  if (!login) return;
+  if (!actions || !actions.querySelector('a[href="app.html#/login"]')) return;
 
+  // "Entrar" e "Começar avaliação" dão lugar ao chip do aluno, que abre o menu da conta.
+  var svg = function (body) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+  };
+  var ICON = {
+    chev: '<polyline points="6 9 12 15 18 9"/>',
+    home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
+  };
   var parts = user.name.trim().split(/\s+/);
-  var chip = document.createElement('div');
-  chip.className = 'nav__user';
-  if (user.email) chip.title = 'Conectado como ' + user.email;
-  chip.innerHTML = '<span class="nav__avatar" aria-hidden="true"></span><span class="nav__user-name"></span>' +
-    '<button class="nav__logout" type="button" aria-label="Sair" title="Sair">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>';
-  chip.querySelector('.nav__avatar').textContent = (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
-  chip.querySelector('.nav__user-name').textContent = parts[0];
-  chip.querySelector('.nav__logout').addEventListener('click', function () { clear(); location.reload(); });
-  login.replaceWith(chip);
+  var account = document.createElement('div');
+  account.className = 'nav__account';
+  account.innerHTML =
+    '<button class="nav__user" type="button" aria-expanded="false" aria-controls="nav-account-menu">' +
+      '<span class="nav__avatar" aria-hidden="true"></span><span class="nav__user-name"></span>' + svg(ICON.chev).replace('<svg ', '<svg class="nav__chev" ') +
+    '</button>' +
+    '<div class="nav__account-menu" id="nav-account-menu">' +
+      '<div class="nav__account-head"><b></b><span></span></div>' +
+      '<a class="nav__account-item" href="' + href + '">' + svg(done ? ICON.home : ICON.compass) + '<span></span></a>' +
+      '<a class="nav__account-item" href="app.html#/configuracoes">' + svg(ICON.settings) + 'Configurações</a>' +
+      '<span class="nav__account-sep" role="separator"></span>' +
+      '<button class="nav__account-item nav__account-item--danger" type="button">' + svg(ICON.logout) + 'Sair</button>' +
+    '</div>';
+  // Nome e e-mail entram como texto, nunca como HTML.
+  var trigger = account.querySelector('.nav__user');
+  trigger.setAttribute('aria-label', 'Conta de ' + user.name.trim());
+  account.querySelector('.nav__avatar').textContent = (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+  account.querySelector('.nav__user-name').textContent = parts[0];
+  account.querySelector('.nav__account-head b').textContent = user.name.trim();
+  account.querySelector('.nav__account-head span').textContent = user.email || '';
+  account.querySelector('a.nav__account-item span').textContent = label;
+  account.querySelector('.nav__account-item--danger').addEventListener('click', function () { clear(); location.reload(); });
 
-  var cta = actions.querySelector('.btn--primary');
-  if (cta) { cta.href = href; cta.textContent = label; }
+  function setOpen(open) {
+    account.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+  }
+  trigger.addEventListener('click', function () { setOpen(!account.classList.contains('is-open')); });
+  // Fecha ao clicar fora, ao levar o foco para fora (Tab) e com Esc, devolvendo o foco ao chip.
+  ['pointerdown', 'focusin'].forEach(function (type) {
+    document.addEventListener(type, function (e) { if (!account.contains(e.target)) setOpen(false); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !account.classList.contains('is-open')) return;
+    // O system.js também ouve o Esc (e tiraria o foco do chip): este Esc é só do menu.
+    e.stopImmediatePropagation();
+    setOpen(false);
+    trigger.focus();
+  });
+
+  actions.classList.add('nav__actions--account');
+  actions.replaceChildren(account);
 
   // O "Entrar" do rodapé vira o mesmo atalho do botão da navbar.
   document.addEventListener('DOMContentLoaded', function () {
