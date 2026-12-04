@@ -5,14 +5,9 @@ import { ProgressBar } from "../../../components/ProgressBar/ProgressBar";
 import { useAssessment } from "../../../context/AssessmentContext";
 import { AREAS, COLORS, JOB_EXAMPLE, JOB_SKILLS, OPPORTUNITIES, type AreaId } from "../../../data/content";
 import { accent, cx } from "../../../utils/accent";
+import { hasKeyword, normalize } from "../../../utils/text";
 import { Disclaimer, OpportunityGrid, SectionHead, useRecommendedAreas } from "./shared";
 import s from "../Dashboard.module.css";
-
-/** Minúsculas e sem acentos, para comparar com as palavras-chave. */
-const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Procura a palavra inteira (evita achar "ia" dentro de "experiência", por exemplo). */
-const hasKeyword = (text: string, kw: string) => new RegExp(`(^|[^a-z0-9])${escapeRegex(kw)}($|[^a-z0-9])`).test(text);
 
 /** Assuntos da pergunta 4 da avaliação → habilidade correspondente da vaga. */
 const CONTACT_TO_SKILL: Record<string, string> = {

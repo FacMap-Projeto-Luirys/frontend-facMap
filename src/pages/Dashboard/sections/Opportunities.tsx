@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { OPPORTUNITIES, type AreaId, type OpportunityType } from "../../../data/content";
 import { cx } from "../../../utils/accent";
+import { MarketJobs } from "./MarketJobs";
 import { Disclaimer, OpportunityGrid, SectionHead, useRecommendedAreas } from "./shared";
 import s from "../Dashboard.module.css";
 
@@ -61,6 +62,8 @@ export function Opportunities() {
         As informações deste protótipo são ilustrativas. Disponibilidade, requisitos e processos seletivos devem ser confirmados com a
         FACAPE.
       </Disclaimer>
+
+      <MarketJobs recommended={recommended} />
     </>
   );
 }

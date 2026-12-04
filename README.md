@@ -24,6 +24,7 @@ npm run build    # checagem de tipos + build de produção
 | `#/avaliacao/areas`    | Etapa 2 — áreas e cenário prático     | perfil respondido |
 | `#/avaliacao/resultado`| Etapa 3 — resultado e prévia do PDI   | área escolhida    |
 | `#/painel`             | Etapa 4 — painel do PDI/oportunidades | avaliação concluída |
+| `#/configuracoes`      | Configurações da conta (nome e senha) | logado            |
 
 ## Estrutura
 
@@ -33,7 +34,7 @@ src/
   context/      AuthContext (login/cadastro via API), AssessmentContext (respostas e resultado da avaliação)
   data/         content.ts — todos os textos, áreas e oportunidades
   pages/        Landing, Auth (Login/Signup), Assessment (3 etapas), Dashboard
-  utils/        api.ts — cliente HTTP com o token JWT
+  utils/        api.ts — cliente HTTP com o token JWT; text.ts — comparação de palavras-chave
   styles/       global.css — tokens de cor, reset e utilitários
   router.tsx    roteador mínimo baseado em hash
 ```
@@ -43,6 +44,9 @@ src/
 - **Backend**: login, cadastro e avaliação usam a API do `backend-facMap` (JWT).
   Configure a URL em `.env` (`VITE_API_URL`, veja `.env.example`). O padrão é `http://localhost:8000`.
   O token fica no `localStorage`; se a API responder 401, a sessão é encerrada.
+- **Estágios do mercado**: a aba Vagas do painel lista estágios em tecnologia de outros sites,
+  que o backend busca na API da Adzuna (`GET /jobs/internships`, veja o README do backend).
+  Sem a chave da Adzuna no backend, o painel mostra só as oportunidades da FACAPE e um aviso.
 - **Resultado da avaliação**: calculado pelo backend a partir de `app/data/assessment.json`
   (afinidades, "por que", disciplina e prévia do PDI).
 - Cores dinâmicas por área usam a variável CSS `--accent` (definida via `style`)
