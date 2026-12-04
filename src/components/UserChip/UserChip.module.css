@@ -1,8 +1,23 @@
 .chip {
+  position: relative;
+  min-width: 0;
+}
+
+/* O chip inteiro é o botão que abre o menu da conta. */
+.trigger {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   min-width: 0;
+  padding: 4px 8px 4px 4px;
+  border-radius: 14px;
+  text-align: left;
+  transition: background 0.2s;
+}
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: #f1f1f1;
 }
 
 .avatar {
@@ -20,6 +35,7 @@
 }
 
 .info {
+  flex: 1;
   display: flex;
   flex-direction: column;
   line-height: 1.2;
@@ -41,29 +57,133 @@
   max-width: 160px;
 }
 
-.logout {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+.chevron {
+  color: var(--text-light);
+  transition: transform 0.2s;
+}
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* ─── Menu ──────────────────────────────────────────────── */
+.menu {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  min-width: 236px;
+  max-width: min(300px, calc(100vw - 24px));
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md), var(--shadow-lg);
+  animation: menuDown 0.14s ease-out;
+}
+.up .menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 0;
+  animation-name: menuUp;
+}
+
+/* Nome e e-mail completos: só quando o chip mostra apenas o avatar. */
+.menuHead {
+  display: none;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-soft);
+  line-height: 1.3;
+}
+.compact .menuHead {
+  display: grid;
+}
+.menuName,
+.menuEmail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menuName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.menuEmail {
+  font-size: 12px;
+  color: var(--text-light);
+}
+
+.item {
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: var(--text-light);
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-mid);
+  text-align: left;
+  white-space: nowrap;
   transition:
-    background 0.2s,
-    color 0.2s;
+    background 0.15s,
+    color 0.15s;
 }
-.logout:hover {
+.item:hover,
+.item:focus-visible {
+  background: var(--brand-muted);
+  color: var(--brand-dark);
+}
+.danger:hover,
+.danger:focus-visible {
   background: #fef2f2;
   color: var(--red);
+}
+
+.divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-soft);
+}
+
+@keyframes menuDown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes menuUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }
 
 .compact .info {
   display: none;
 }
+.compact .trigger {
+  padding-right: 6px;
+}
 
 @media (max-width: 760px) {
   .info {
     display: none;
+  }
+  .menuHead {
+    display: grid;
   }
 }

@@ -8,6 +8,7 @@ const ICONS = {
   check: <><polyline points="20 6 9 17 4 12" /></>,
   chevronRight: <><polyline points="9 18 15 12 9 6" /></>,
   chevronLeft: <><polyline points="15 18 9 12 15 6" /></>,
+  chevronDown: <><polyline points="6 9 12 15 18 9" /></>,
   star: <><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></>,
   book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></>,
   briefcase: <><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></>,

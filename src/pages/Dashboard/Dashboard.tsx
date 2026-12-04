@@ -61,7 +61,7 @@ export function Dashboard({ path }: { path: string }) {
             <Icon name="refresh" size={16} />
             Refazer avaliação
           </button>
-          <UserChip />
+          <UserChip placement="up" />
         </div>
       </aside>
 
