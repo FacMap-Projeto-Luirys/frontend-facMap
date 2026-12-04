@@ -192,6 +192,20 @@
     .nav .brand-tile { width: 32px; height: 32px; border-radius: 9px; }
     .nav .brand-tile .mark { width: 17px; height: 17px; }
   }
+  /* the signed-in student in the bar (set by the script after the header): initials, first name and a
+     "Sair" icon in place of "Entrar", like the app's UserChip */
+  .nav__user { display: inline-flex; align-items: center; gap: 8px; height: var(--btn-h); }
+  .nav__avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .nav__user-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .nav__logout { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px;
+    background: none; color: var(--muted); cursor: pointer; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+  .nav__logout:hover, .nav__logout:focus-visible { background: color-mix(in oklab, #c0462a 10%, transparent); color: #c0462a; }
+  .nav__logout svg { width: 17px; height: 17px; }
+  @media (max-width: 1023px) {
+    .nav.is-open .nav__actions .nav__user { order: 2; justify-content: center; }
+    .nav.is-open .nav__logout { width: 44px; height: 44px; }
+  }
   .close--word .close__word { line-height: 1.12; }
   @media (max-width: 639px) {
     #duvidas .stack-4 > p, #duvidas .faq__item:nth-child(n+5) { display: none; }
@@ -233,6 +247,67 @@
     </button>
   </div>
 </header>
+<script>
+/* Sessão do app: o app.html grava facmap:token e facmap:session no localStorage (AuthContext).
+   Com o aluno logado, a navbar troca "Entrar" pelo nome dele (com o botão "Sair") e o botão principal
+   leva ao painel ou à avaliação em andamento. Roda logo após o <header>, antes do system.js montar o
+   menu do celular e a barra de ações, para a navbar já aparecer certa (sem piscar "Entrar"). */
+(function () {
+  var TOKEN = 'facmap:token', SESSION = 'facmap:session';
+  function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  function clear() { try { localStorage.removeItem(TOKEN); localStorage.removeItem(SESSION); } catch (e) { /* storage bloqueado */ } }
+  function session() {
+    var token = read(TOKEN), user = read(SESSION);
+    if (typeof token !== 'string' || !user || typeof user.name !== 'string' || !user.name.trim()) return null;
+    // Token vencido: encerra a sessão, como o app faz quando a API responde 401.
+    try {
+      var exp = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
+      if (typeof exp === 'number' && exp * 1000 <= Date.now()) { clear(); return null; }
+    } catch (e) { /* token ilegível: o app confere com a API ao abrir */ }
+    return { token: token, user: user };
+  }
+
+  var current = session();
+  // Voltar do app pelo botão "voltar" do navegador pode restaurar esta página do cache (bfcache)
+  // com a navbar de antes do login/logout: recarrega se a sessão mudou.
+  addEventListener('pageshow', function (e) {
+    var now = session();
+    if (e.persisted && (now && now.token) !== (current && current.token)) location.reload();
+  });
+  if (!current) return;
+
+  var user = current.user;
+  var assessment = read('facmap:assessment:' + user.email) || {};
+  var done = !!(assessment.completed && assessment.result);
+  var href = done ? 'app.html#/painel' : 'app.html#/avaliacao/perfil';
+  var label = done ? 'Meu painel' : 'Continuar avaliação';
+
+  var actions = document.querySelector('.nav .nav__actions');
+  var login = actions && actions.querySelector('a[href="app.html#/login"]');
+  if (!login) return;
+
+  var parts = user.name.trim().split(/\s+/);
+  var chip = document.createElement('div');
+  chip.className = 'nav__user';
+  if (user.email) chip.title = 'Conectado como ' + user.email;
+  chip.innerHTML = '<span class="nav__avatar" aria-hidden="true"></span><span class="nav__user-name"></span>' +
+    '<button class="nav__logout" type="button" aria-label="Sair" title="Sair">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>';
+  chip.querySelector('.nav__avatar').textContent = (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+  chip.querySelector('.nav__user-name').textContent = parts[0];
+  chip.querySelector('.nav__logout').addEventListener('click', function () { clear(); location.reload(); });
+  login.replaceWith(chip);
+
+  var cta = actions.querySelector('.btn--primary');
+  if (cta) { cta.href = href; cta.textContent = label; }
+
+  // O "Entrar" do rodapé vira o mesmo atalho do botão da navbar.
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('a[href="app.html#/login"]').forEach(function (a) { a.href = href; a.textContent = label; });
+  });
+})();
+</script>
 
 <main id="top">
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
