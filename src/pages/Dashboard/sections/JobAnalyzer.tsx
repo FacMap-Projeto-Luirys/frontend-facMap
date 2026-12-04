@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Button } from "../../../components/Button/Button";
 import { Icon } from "../../../components/Icon/Icon";
 import { ProgressBar } from "../../../components/ProgressBar/ProgressBar";
@@ -6,6 +6,7 @@ import { useAssessment } from "../../../context/AssessmentContext";
 import { AREAS, COLORS, JOB_EXAMPLE, JOB_SKILLS, OPPORTUNITIES, type AreaId } from "../../../data/content";
 import { accent, cx } from "../../../utils/accent";
 import { hasKeyword, normalize } from "../../../utils/text";
+import { clearJobToAnalyze, peekJobToAnalyze } from "./analyzeHandoff";
 import { Disclaimer, OpportunityGrid, SectionHead, useRecommendedAreas } from "./shared";
 import s from "../Dashboard.module.css";
 
@@ -39,8 +40,30 @@ function analyze(text: string, recommended: AreaId[]): Analysis {
 export function JobAnalyzer() {
   const { answers } = useAssessment();
   const recommended = useRecommendedAreas();
-  const [text, setText] = useState("");
-  const [analyzed, setAnalyzed] = useState<string | null>(null);
+  // Veio do "Analisar com meu perfil" de uma vaga? Já chega analisada.
+  const [incoming] = useState(peekJobToAnalyze);
+  const [text, setText] = useState(incoming ?? "");
+  const [analyzed, setAnalyzed] = useState<string | null>(incoming);
+  const resultRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!incoming) return;
+    clearJobToAnalyze();
+    // Rola até o resultado depois do scroll para o topo que a troca de rota faz e da animação de entrada
+    // do conteúdo (ela desloca a seção; medir no meio dela deixaria o resultado fora do lugar).
+    let active = true;
+    const frame = requestAnimationFrame(() => {
+      const el = resultRef.current;
+      const animations = el?.closest("main")?.getAnimations() ?? [];
+      Promise.all(animations.map((a) => a.finished))
+        .then(() => active && el?.scrollIntoView({ block: "start" }))
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [incoming]);
 
   const result = useMemo(() => (analyzed ? analyze(analyzed, recommended) : null), [analyzed, recommended]);
   const known = new Set(answers.contatos.map((c) => CONTACT_TO_SKILL[c]).filter(Boolean));
@@ -109,7 +132,7 @@ export function JobAnalyzer() {
       </form>
 
       {result && !result.skills.length && (
-        <div className={s.empty}>
+        <div ref={resultRef as RefObject<HTMLDivElement>} className={cx(s.empty, s.analyzeResult)}>
           <Icon name="info" size={18} />
           Não encontramos habilidades técnicas conhecidas no texto. Tente colar a parte de requisitos da vaga.
         </div>
@@ -117,7 +140,7 @@ export function JobAnalyzer() {
 
       {result && verdict && (
         <>
-          <section className={cx(s.card, s.verdict)} style={accent(verdict.color)}>
+          <section ref={resultRef} className={cx(s.card, s.verdict, s.analyzeResult)} style={accent(verdict.color)}>
             <div className={s.verdictScore}>
               <strong>{result.fit}%</strong>
               <span>compatível</span>

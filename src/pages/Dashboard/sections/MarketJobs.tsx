@@ -3,11 +3,13 @@ import { Badge } from "../../../components/Badge/Badge";
 import { Button } from "../../../components/Button/Button";
 import { Icon } from "../../../components/Icon/Icon";
 import { Modal } from "../../../components/Modal/Modal";
+import { useSavedJobs, type SavedJobData } from "../../../context/SavedJobsContext";
 import { AREAS, COLORS, JOB_SKILLS, type AreaId } from "../../../data/content";
 import { accent, cx } from "../../../utils/accent";
 import { api, ApiError } from "../../../utils/api";
 import { hasKeyword, normalize } from "../../../utils/text";
-import { Disclaimer } from "./shared";
+import { analyzeJob } from "./analyzeHandoff";
+import { Disclaimer, SaveJobButton } from "./shared";
 import s from "../Dashboard.module.css";
 
 /** Estágio em tecnologia de outro site, como o backend devolve (GET /jobs/internships, dados da Adzuna). */
@@ -54,6 +56,15 @@ function skillsOf(job: ExternalJob) {
   return JOB_SKILLS.filter((sk) => sk.keywords.some((kw) => hasKeyword(text, normalize(kw))));
 }
 
+/** O que guardar da vaga nas salvas: o suficiente para mostrar e abrir, mesmo depois que ela sair da Adzuna. */
+const savedData = (job: ExternalJob): SavedJobData => ({
+  title: job.title,
+  company: job.company,
+  location: job.location,
+  url: job.url,
+  description: job.description,
+});
+
 function daysSince(iso: string | null) {
   if (!iso) return null;
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -89,7 +100,7 @@ function matches(job: Job, f: Filters) {
   return true;
 }
 
-function AdzunaMark() {
+export function AdzunaMark() {
   return (
     <span className={s.jobSource}>
       via
@@ -205,8 +216,13 @@ function JobCard({ job, onDetails }: { job: Job; onDetails: () => void }) {
   const mainArea = AREAS.find((a) => a.id === job.areas[0]);
   return (
     <article className={cx(s.oppCard, s.jobCard)} style={accent(mainArea?.color ?? COLORS.brand)}>
-      {job.company && <p className={s.jobCompany}>{job.company}</p>}
-      <h3 className={s.jobTitle}>{job.title}</h3>
+      <div className={s.jobHead}>
+        <div className={s.jobHeadText}>
+          {job.company && <p className={s.jobCompany}>{job.company}</p>}
+          <h3 className={s.jobTitle}>{job.title}</h3>
+        </div>
+        <SaveJobButton source="adzuna" id={job.id} data={savedData(job)} />
+      </div>
       <p className={s.jobPlace}>
         <Icon name="map" size={13} />
         {job.location ?? "Local não informado"}
@@ -242,6 +258,9 @@ function JobCard({ job, onDetails }: { job: Job; onDetails: () => void }) {
 function JobDetails({ job, recommended, onClose }: { job: Job | null; recommended: AreaId[]; onClose: () => void }) {
   const areas = job ? AREAS.filter((a) => job.areas.includes(a.id)) : [];
   const matched = areas.filter((a) => recommended.includes(a.id));
+  // Analisar compara com as áreas da avaliação: só para quem já fez (visitantes chegam com `recommended` vazio).
+  const canAnalyze = recommended.length > 0;
+  const canSave = useSavedJobs().status === "ready";
   return (
     <Modal open={!!job} onClose={onClose} labelledBy="job-details-title">
       {job && (
@@ -290,6 +309,17 @@ function JobDetails({ job, recommended, onClose }: { job: Job | null; recommende
           )}
 
           <div className={s.jobModalActions}>
+            {(canSave || canAnalyze) && (
+              <div className={s.modalActions}>
+                <SaveJobButton source="adzuna" id={job.id} data={savedData(job)} full />
+                {canAnalyze && (
+                  <Button variant="outline" full onClick={() => analyzeJob(job)}>
+                    <Icon name="chart" size={16} />
+                    Analisar com meu perfil
+                  </Button>
+                )}
+              </div>
+            )}
             <Button href={job.url} full>
               Candidatar-se no site da vaga
               <Icon name="external" size={15} />

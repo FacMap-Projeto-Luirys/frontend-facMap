@@ -3,10 +3,10 @@ import { ProgressBar } from "../../../components/ProgressBar/ProgressBar";
 import { useAssessment } from "../../../context/AssessmentContext";
 import { COLORS } from "../../../data/content";
 import { accent, cx } from "../../../utils/accent";
-import { SectionHead, WeekChecklist } from "./shared";
+import { ProgressSyncNote, SectionHead, WeekChecklist } from "./shared";
 import s from "../Dashboard.module.css";
 
-/** As etapas do PDI ficam no mesmo mapa do checklist (salvo por usuário), com prefixo próprio. */
+/** As etapas do PDI ficam no mesmo mapa do checklist (salvo na conta, em /progress), com prefixo próprio. */
 const pdiKey = (task: string) => `pdi:${task}`;
 
 export function Trail() {
@@ -65,9 +65,11 @@ export function Trail() {
             })}
           </ol>
           {pct === 100 && <p className={s.weekDone}>Trilha concluída! Hora de refazer a avaliação e subir de nível. 🚀</p>}
+          <ProgressSyncNote />
         </section>
 
-        <WeekChecklist />
+        {/* Um aviso só por tela: o do card do PDI vale para os dois. */}
+        <WeekChecklist syncNote={false} />
       </div>
 
       <div className={s.topGrid}>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { OPPORTUNITIES, type AreaId, type OpportunityType } from "../../../data/content";
 import { cx } from "../../../utils/accent";
 import { MarketJobs } from "./MarketJobs";
+import { SavedJobs } from "./SavedJobs";
 import { Disclaimer, OpportunityGrid, SectionHead, useRecommendedAreas } from "./shared";
 import s from "../Dashboard.module.css";
 
@@ -30,6 +31,8 @@ export function Opportunities() {
   return (
     <>
       <SectionHead title="Oportunidades da FACAPE" subtitle="Núcleos, estágios e projetos de extensão para colocar seu PDI em prática." />
+
+      <SavedJobs />
 
       <section className={s.oppSection}>
         <div className={s.oppHead}>

@@ -1461,3 +1461,186 @@
   gap: 12px;
   margin-top: 26px;
 }
+
+/* ─── Progresso salvo na conta ─── */
+.syncNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-light);
+}
+.syncNote svg {
+  flex-shrink: 0;
+}
+.syncWarn {
+  color: var(--orange);
+}
+
+/* Resultado do "Analisar com meu perfil": a tela rola até ele sem ficar sob a barra do topo. */
+.analyzeResult {
+  scroll-margin-top: 24px;
+}
+
+/* ─── Vagas salvas ─── */
+.saveBtn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text-light);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    border-color 0.15s;
+}
+.saveBtn:hover {
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+.saveBtn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.saveBtnOn {
+  color: var(--brand);
+  background: var(--brand-muted);
+  border-color: var(--brand-border);
+}
+
+/* No canto da linha do título, sem deixá-la mais alta. */
+.oppSave {
+  margin: -8px -6px -8px auto;
+}
+
+.jobHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.jobHeadText {
+  flex: 1;
+  min-width: 0;
+}
+.jobHead .saveBtn {
+  margin: -4px -6px 0 0;
+}
+
+/* Botões secundários dos modais (Salvar, Analisar): lado a lado quando cabem. */
+.modalActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  justify-self: stretch;
+}
+.modalWarn + .modalActions {
+  margin-top: 4px;
+}
+/* "Salva": mesmo tom do marcador ativo dos cards. */
+.modalActions [aria-pressed="true"] {
+  background: var(--brand-muted);
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+
+.savedCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--brand-muted);
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: 3px;
+}
+
+.savedList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.savedItem {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 14px 14px 18px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.savedBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.savedTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--text-light);
+}
+
+.savedTitle {
+  margin-top: 6px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.savedMeta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.savedActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+  .analyzeResult {
+    scroll-margin-top: 84px;
+  }
+}
+
+@media (max-width: 640px) {
+  .savedItem {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .savedTitle {
+    white-space: normal;
+  }
+  .savedActions > :not(.saveBtn) {
+    flex: 1;
+  }
+}

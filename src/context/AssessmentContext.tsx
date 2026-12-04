@@ -28,7 +28,22 @@ type AssessmentState = {
   result: AssessmentResult | null;
   completed: boolean;
   checklist: Record<string, boolean>;
+  /** Há marcações que ainda não foram para a conta (mudou sem conexão, ou a aba fechou antes de salvar). */
+  checklistPending: boolean;
 };
+
+/**
+ * Onde o progresso da trilha está salvo:
+ * - "loading": buscando o da conta;
+ * - "account": na conta (o servidor manda; marcações novas vão para lá);
+ * - "error": a última marcação não chegou na conta (tenta de novo na próxima);
+ * - "browser": só neste navegador (sem conexão com a API, ou visitante).
+ */
+export type ProgressSync = "loading" | "account" | "error" | "browser";
+type ProgressResponse = { checklist: Record<string, boolean>; updated_at: string | null };
+
+/** Espera um pouco antes de salvar: vários cliques seguidos viram um pedido só. */
+const SAVE_DELAY = 600;
 
 const EMPTY: AssessmentState = {
   answers: { periodo: "", tempo: "", atividade: [], contatos: [] },
@@ -37,10 +52,12 @@ const EMPTY: AssessmentState = {
   result: null,
   completed: false,
   checklist: {},
+  checklistPending: false,
 };
 
 type AssessmentContextValue = AssessmentState & {
   profileComplete: boolean;
+  progressSync: ProgressSync;
   setPeriodo: (v: string) => void;
   setTempo: (v: string) => void;
   toggleAtividade: (v: string) => void;
@@ -51,6 +68,7 @@ type AssessmentContextValue = AssessmentState & {
   submit: () => Promise<string | null>;
   complete: () => void;
   toggleChecklist: (id: string) => void;
+  /** Recomeça a avaliação. Apaga também o progresso da trilha, aqui e na conta. */
   reset: () => void;
 };
 
@@ -58,10 +76,12 @@ const AssessmentContext = createContext<AssessmentContextValue | null>(null);
 
 const asList = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 const asText = (v: unknown) => (typeof v === "string" ? v : "");
+const hasChecked = (checklist: Record<string, boolean>) => Object.values(checklist).some(Boolean);
 
 /**
  * Estado da avaliação, salvo por usuário no localStorage. Remonte com `key` ao trocar de usuário.
  * Qualquer mudança nas respostas descarta o resultado anterior (ele é recalculado pela API).
+ * O checklist (Minha semana e etapas do PDI) também vai para a conta, em /progress, para valer em qualquer aparelho.
  */
 export function AssessmentProvider({
   storageId,
@@ -74,6 +94,7 @@ export function AssessmentProvider({
 }) {
   const storageKey = `facmap:assessment:${storageId}`;
   const [state, setState] = useState<AssessmentState>(() => ({ ...EMPTY, ...readJSON<Partial<AssessmentState>>(storageKey, {}) }));
+  const [progressSync, setProgressSync] = useState<ProgressSync>(authenticated ? "loading" : "browser");
 
   useEffect(() => {
     writeJSON(storageKey, state);
@@ -112,6 +133,45 @@ export function AssessmentProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authenticated]);
+
+  // Progresso salvo na conta. O da conta vale, a não ser que este navegador tenha marcações que ainda não subiram.
+  useEffect(() => {
+    if (!authenticated) return;
+    let active = true;
+    api<ProgressResponse>("/progress", { auth: true })
+      .then((r) => {
+        if (!active) return;
+        setState((p) => {
+          if (p.checklistPending) return p;
+          // Nunca salvou na conta: o que estava só neste navegador (versões antigas do app) sobe agora.
+          if (r.updated_at === null) return hasChecked(p.checklist) ? { ...p, checklistPending: true } : p;
+          return { ...p, checklist: r.checklist };
+        });
+        setProgressSync("account");
+      })
+      .catch(() => {
+        // Sem conexão ou API fora do ar: o progresso segue neste navegador e sobe na próxima visita.
+        if (active) setProgressSync("browser");
+      });
+    return () => {
+      active = false;
+    };
+  }, [authenticated]);
+
+  const { checklist, checklistPending } = state;
+  useEffect(() => {
+    if (!checklistPending || (progressSync !== "account" && progressSync !== "error")) return;
+    const timer = window.setTimeout(() => {
+      api<ProgressResponse>("/progress", { method: "PUT", auth: true, body: { checklist } })
+        .then(() => {
+          // Se o aluno marcou outra coisa enquanto salvava, continua pendente e o próximo pedido leva a mudança.
+          setState((p) => (p.checklist === checklist ? { ...p, checklistPending: false } : p));
+          setProgressSync("account");
+        })
+        .catch(() => setProgressSync("error"));
+    }, SAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [checklist, checklistPending, progressSync]);
 
   const setAnswers = useCallback(
     (fn: (a: Answers) => Answers) => setState((p) => ({ ...p, answers: fn(p.answers), result: null })),
@@ -155,6 +215,7 @@ export function AssessmentProvider({
   const value = useMemo<AssessmentContextValue>(
     () => ({
       ...state,
+      progressSync,
       profileComplete: !!(state.answers.periodo && state.answers.tempo && state.answers.atividade.length > 0),
       setPeriodo: (v) => setAnswers((a) => ({ ...a, periodo: v })),
       setTempo: (v) => setAnswers((a) => ({ ...a, tempo: v })),
@@ -164,10 +225,12 @@ export function AssessmentProvider({
       setScenario: (id) => setState((p) => (p.scenario === id ? p : { ...p, scenario: id, result: null })),
       submit,
       complete: () => setState((p) => ({ ...p, completed: true })),
-      toggleChecklist: (id) => setState((p) => ({ ...p, checklist: { ...p.checklist, [id]: !p.checklist[id] } })),
-      reset: () => setState(EMPTY),
+      toggleChecklist: (id) =>
+        setState((p) => ({ ...p, checklist: { ...p.checklist, [id]: !p.checklist[id] }, checklistPending: authenticated })),
+      // Sem apagar na conta, o progresso antigo voltaria na próxima visita.
+      reset: () => setState((p) => ({ ...EMPTY, checklistPending: authenticated && (p.checklistPending || hasChecked(p.checklist)) })),
     }),
-    [state, setAnswers, toggleAtividade, toggleContato, submit],
+    [state, progressSync, authenticated, setAnswers, toggleAtividade, toggleContato, submit],
   );
 
   return <AssessmentContext.Provider value={value}>{children}</AssessmentContext.Provider>;

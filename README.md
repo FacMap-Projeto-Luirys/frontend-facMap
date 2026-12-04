@@ -30,8 +30,9 @@ npm run build    # checagem de tipos + build de produção
 
 ```
 src/
-  components/   Button, Badge, Icon, Logo, Modal, ProgressBar, TextField, UserChip
-  context/      AuthContext (login/cadastro via API), AssessmentContext (respostas e resultado da avaliação)
+  components/   Button, Badge, Icon, Logo, Modal, ProgressBar, TextField, Toast, UserChip
+  context/      AuthContext (login/cadastro via API), AssessmentContext (respostas, resultado e progresso
+                da trilha), SavedJobsContext (vagas salvas na conta)
   data/         content.ts — todos os textos, áreas e oportunidades
   pages/        Landing, Auth (Login/Signup), Assessment (3 etapas), Dashboard
   utils/        api.ts — cliente HTTP com o token JWT; text.ts — comparação de palavras-chave
@@ -52,6 +53,15 @@ src/
   e só as que combinam com o perfil. Cada vaga mostra o começo da descrição; "Ver detalhes" abre o
   resumo que a Adzuna envia, as habilidades que a vaga pede e o link para se candidatar.
   Sem a chave da Adzuna no backend, o painel mostra só as oportunidades da FACAPE e um aviso.
+- **Progresso da trilha**: o que o aluno marca em "Minha semana" e nas etapas do PDI fica na conta
+  (`GET`/`PUT /progress`) e aparece igual em qualquer aparelho. O navegador guarda uma cópia: se a API
+  não responder, o progresso segue nele e sobe na próxima visita (marcações feitas antes desta versão
+  também sobem, na primeira vez que o aluno entra). "Refazer avaliação" apaga o progresso aqui e na conta.
+- **Vagas salvas**: o marcador nos cards e nos detalhes (oportunidades da FACAPE e vagas do mercado)
+  guarda a vaga na conta (`/saved-jobs`); a lista fica no topo da aba Vagas do painel, com até 100 vagas.
+  Só aparece para quem está logado, também na página pública Vagas.
+- **Analisar com meu perfil**: nos detalhes de uma vaga do mercado (e na lista de salvas), leva o título
+  e a descrição para a aba Analisar, que já mostra o resultado. Aparece para quem concluiu a avaliação.
 - **Resultado da avaliação**: calculado pelo backend a partir de `app/data/assessment.json`
   (afinidades, "por que", disciplina e prévia do PDI).
 - Cores dinâmicas por área usam a variável CSS `--accent` (definida via `style`)

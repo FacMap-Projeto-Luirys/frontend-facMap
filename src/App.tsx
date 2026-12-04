@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { AssessmentProvider, useAssessment } from "./context/AssessmentContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { SavedJobsProvider } from "./context/SavedJobsContext";
 import { Login } from "./pages/Auth/Login";
 import { Signup } from "./pages/Auth/Signup";
 import { ProfileStep } from "./pages/Assessment/ProfileStep";
@@ -67,7 +68,9 @@ function SessionScopedProviders({ children }: { children: ReactNode }) {
   const id = user?.email ?? "anon";
   return (
     <AssessmentProvider key={id} storageId={id} authenticated={!!user}>
-      {children}
+      <SavedJobsProvider key={id} authenticated={!!user}>
+        {children}
+      </SavedJobsProvider>
     </AssessmentProvider>
   );
 }
