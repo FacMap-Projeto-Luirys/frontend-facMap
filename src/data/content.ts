@@ -242,6 +242,6 @@ export const JOB_SKILLS: { label: string; area: AreaId; keywords: string[] }[] =
 ];
 
 export const JOB_EXAMPLE = `Estágio em Desenvolvimento Web
-Buscamos estudante de Sistemas de Informação para apoiar o time de produto.
+Buscamos estudante de Ciência da Computação para apoiar o time de produto.
 Requisitos: conhecimentos em HTML, CSS e JavaScript; noções de React; versionamento com Git.
 Diferenciais: consumo de APIs REST, SQL básico e vontade de aprender sobre testes.`;
